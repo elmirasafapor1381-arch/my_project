@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>سامانه تشخیص دیابت | Decision Tree</title>
+<style>
+  :root{
+    --bg1:#0f2027;
+    --bg2:#203a43;
+    --bg3:#2c5364;
+    --card:#ffffff;
+    --ink:#12263a;
+    --muted:#6b7c93;
+    --primary:#0e7490;
+    --primary-dark:#0b5c73;
+    --safe:#12805c;
+    --safe-bg:#e6f7f1;
+    --risk:#c0392b;
+    --risk-bg:#fdecea;
+    --line:#e2e8f0;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    min-height:100vh;
+    font-family:"Vazirmatn","Segoe UI",Tahoma,sans-serif;
+    background:linear-gradient(135deg,var(--bg1),var(--bg2),var(--bg3));
+    display:flex;
+    justify-content:center;
+    align-items:flex-start;
+    padding:32px 16px 64px;
+    color:var(--ink);
+  }
+  .shell{width:100%;max-width:880px;}
+
+  header.hero{
+    text-align:center;
+    color:#eaf6fb;
+    margin-bottom:26px;
+  }
+  header.hero h1{
+    margin:0 0 8px;
+    font-size:clamp(1.35rem,3vw,1.9rem);
+    font-weight:800;
+    letter-spacing:.2px;
+  }
+  header.hero p{
+    margin:0;
+    font-size:.92rem;
+    opacity:.82;
+    line-height:1.8;
+  }
+  .badge{
+    display:inline-block;
+    margin-bottom:12px;
+    padding:5px 14px;
+    font-size:.75rem;
+    border-radius:999px;
+    background:rgba(255,255,255,.13);
+    border:1px solid rgba(255,255,255,.25);
+    color:#d8f0f8;
+  }
+
+  .card{
+    background:var(--card);
+    border-radius:20px;
+    padding:26px;
+    box-shadow:0 24px 60px rgba(0,0,0,.28);
+  }
+
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+    gap:18px;
+  }
+
+  .field label{
+    display:block;
+    font-size:.86rem;
+    font-weight:700;
+    margin-bottom:7px;
+    color:#243b53;
+  }
+  .field .hint{
+    display:block;
+    font-size:.72rem;
+    font-weight:400;
+    color:var(--muted);
+    margin-top:5px;
+  }
+  .field input{
+    width:100%;
+    padding:11px 13px;
+    font-size:.95rem;
+    font-family:inherit;
+    border:1.5px solid var(--line);
+    border-radius:11px;
+    background:#f8fafc;
+    transition:border-color .18s, box-shadow .18s, background .18s;
+    direction:ltr;
+    text-align:left;
+  }
+  .field input:focus{
+    outline:none;
+    border-color:var(--primary);
+    background:#fff;
+    box-shadow:0 0 0 4px rgba(14,116,144,.13);
+  }
+  .field input.invalid{
+    border-color:var(--risk);
+    background:var(--risk-bg);
+  }
+
+  .actions{
+    display:flex;
+    gap:12px;
+    margin-top:24px;
+    flex-wrap:wrap;
+  }
+  button{
+    font-family:inherit;
+    font-size:.95rem;
+    font-weight:700;
+    border:none;
+    border-radius:12px;
+    padding:13px 26px;
+    cursor:pointer;
+    transition:transform .12s, box-shadow .18s, background .18s;
+  }
+  button:active{transform:translateY(1px);}
+  .btn-primary{
+    flex:1 1 200px;
+    color:#fff;
+    background:linear-gradient(135deg,var(--primary),var(--primary-dark));
+    box-shadow:0 10px 24px rgba(14,116,144,.35);
+  }
+  .btn-primary:hover{box-shadow:0 14px 30px rgba(14,116,144,.45);}
+  .btn-ghost{
+    flex:0 0 auto;
+    color:#425466;
+    background:#eef2f6;
+  }
+  .btn-ghost:hover{background:#e3e9f0;}
+
+  /* ---------- نتیجه ---------- */
+  #result{
+    margin-top:26px;
+    display:none;
+    animation:fade .35s ease;
+  }
+  @keyframes fade{
+    from{opacity:0; transform:translateY(10px);}
+    to{opacity:1; transform:translateY(0);}
+  }
+
+  .verdict{
+    border-radius:16px;
+    padding:22px;
+    display:flex;
+    align-items:center;
+    gap:18px;
+    border:1.5px solid;
+  }
+  .verdict.safe{
+    background:var(--safe-bg);
+    border-color:#a8dfc9;
+  }
+  .verdict.risk{
+    background:var(--risk-bg);
+    border-color:#f3b7b0;
+  }
+  .verdict .icon{
+    width:56px;height:56px;
+    flex:0 0 56px;
+    border-radius:50%;
+    display:grid;place-items:center;
+    font-size:1.6rem;
+    color:#fff;
+  }
+  .verdict.safe .icon{background:var(--safe);}
+  .verdict.risk .icon{background:var(--risk);}
+  .verdict h2{
+    margin:0 0 6px;
+    font-size:1.18rem;
+  }
+  .verdict.safe h2{color:var(--safe);}
+  .verdict.risk h2{color:var(--risk);}
+  .verdict p{
+    margin:0;
+    font-size:.85rem;
+    line-height:1.8;
+    color:#4a5c6d;
+  }
+  .verdict code{
+    background:rgba(0,0,0,.06);
+    padding:1px 6px;
+    border-radius:6px;
+    font-size:.82rem;
+  }
+
+  .trace{
+    margin-top:18px;
+    background:#f8fafc;
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:18px 20px;
+  }
+  .trace h3{
+    margin:0 0 12px;
+    font-size:.9rem;
+    color:#334e68;
+  }
+  .trace ol{
+    margin:0;
+    padding-inline-start:20px;
+  }
+  .trace li{
+    font-size:.84rem;
+    line-height:1.95;
+    color:#3d566e;
+  }
+  .trace li:last-child{
+    font-weight:700;
+    color:#1f3b57;
+  }
+
+  .error{
+    margin-top:18px;
+    background:var(--risk-bg);
+    border:1.5px solid #f3b7b0;
+    color:#a02c1f;
+    border-radius:12px;
+    padding:13px 16px;
+    font-size:.85rem;
+    display:none;
+  }
+
+  footer.note{
+    margin-top:22px;
+    text-align:center;
+    color:#cfe6f0;
+    font-size:.74rem;
+    line-height:1.9;
+    opacity:.85;
+  }
+
+  @media(max-width:480px){
+    .card{padding:20px 16px;border-radius:16px;}
+    .verdict{flex-direction:column;text-align:center;}
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <header class="hero">
+    <span class="badge">Decision Tree Classifier</span>
+    <h1>سامانه تشخیص دیابت</h1>
+    <p>مقادیر آزمایشگاهی را وارد کنید تا نتیجه بر اساس درخت تصمیم‌گیری از پیش آموزش‌دیده محاسبه شود.</p>
+  </header>
+
+  <main class="card">
+    <form id="form" novalidate>
+      <div class="grid">
+
+        <div class="field">
+          <label for="glucose">گلوکز (Glucose)</label>
+          <input id="glucose" type="number" step="any" inputmode="decimal"
+                 placeholder="مثلاً 120" min="0" max="500">
+          <span class="hint">میلی‌گرم بر دسی‌لیتر — محدوده ۰ تا ۵۰۰</span>
+        </div>
+
+        <div class="field">
+          <label for="age">سن (Age)</label>
+          <input id="age" type="number" step="any" inputmode="decimal"
+                 placeholder="مثلاً 33" min="1" max="120">
+          <span class="hint">سال — محدوده ۱ تا ۱۲۰</span>
+        </div>
+
+        <div class="field">
+          <label for="bmi">شاخص توده بدنی (BMI)</label>
+          <input id="bmi" type="number" step="any" inputmode="decimal"
+                 placeholder="مثلاً 28.5" min="10" max="70">
+          <span class="hint">kg/m² — محدوده ۱۰ تا ۷۰</span>
+        </div>
+
+        <div class="field">
+          <label for="dpf">سابقه خانوادگی (DPF)</label>
+          <input id="dpf" type="number" step="any" inputmode="decimal"
+                 placeholder="مثلاً 0.627" min="0" max="3">
+          <span class="hint">DiabetesPedigreeFunction — محدوده ۰ تا ۳</span>
+        </div>
+
+      </div>
+
+      <div class="actions">
+        <button type="submit" class="btn-primary">محاسبه و تشخیص</button>
+        <button type="button" class="btn-ghost" id="resetBtn">پاک‌سازی</button>
+      </div>
+    </form>
+
+    <div class="error" id="error"></div>
+
+    <section id="result">
+      <div class="verdict" id="verdict">
+        <div class="icon" id="verdictIcon">✓</div>
+        <div>
+          <h2 id="verdictTitle"></h2>
+          <p id="verdictText"></p>
+        </div>
+      </div>
+
+      <div class="trace">
+        <h3>مسیر طی‌شده در درخت تصمیم</h3>
+        <ol id="traceList"></ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="note">
+    این ابزار صرفاً یک نمونه آموزشی بر پایه قواعد درخت تصمیم است و جایگزین تشخیص پزشک نیست.
+  </footer>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- قواعد درخت تصمیم ---------- */
+  function predict(g, age, bmi, dpf) {
+    const path = [];
+
+    if (g <= 154) {
+      path.push("گلوکز ≤ ۱۵۴");
+
+      if (age <= 29) {
+        path.push("سن ≤ ۲۹");
+        return { result: 0, path };
+      }
+      path.push("سن > ۲۹");
+
+      if (bmi <= 26.7) {
+        path.push("BMI ≤ ۲۶.۷۰۰");
+        return { result: 0, path };
+      }
+      path.push("BMI > ۲۶.۷۰۰");
+
+      if (g <= 101) {
+        path.push("گلوکز ≤ ۱۰۱");
+
+        if (dpf <= 0.709) {
+          path.push("DPF ≤ ۰.۷۰۹");
+          return { result: 0, path };
+        }
+        path.push("DPF > ۰.۷۰۹");
+        return { result: 1, path };
+
+      } else {
+        path.push("گلوکز > ۱۰۱");
+
+        if (bmi <= 43.3) {
+          path.push("BMI ≤ ۴۳.۳۰۰");
+
+          if (dpf <= 0.464) {
+            path.push("DPF ≤ ۰.۴۶۴");
+            return { result: 0, path };
+          }
+          path.push("DPF > ۰.۴۶۴");
+          return { result: 1, path };
+        }
+        path.push("BMI > ۴۳.۳۰۰");
+        return { result: 1, path };
+      }
+
+    } else {
+      path.push("گلوکز > ۱۵۴");
+
+      if (dpf <= 0.307) {
+        path.push("DPF ≤ ۰.۳۰۷");
+
+        if (dpf <= 0.287) {
+          path.push("DPF ≤ ۰.۲۸۷");
+          return { result: 1, path };
+        }
+        path.push("DPF > ۰.۲۸۷");
+        return { result: 0, path };
+      }
+      path.push("DPF > ۰.۳۰۷");
+      return { result: 1, path };
+    }
+  }
+
+  /* ---------- عناصر ---------- */
+  const form       = document.getElementById("form");
+  const resetBtn   = document.getElementById("resetBtn");
+  const errorBox   = document.getElementById("error");
+  const resultBox  = document.getElementById("result");
+  const verdictBox = document.getElementById("verdict");
+  const verdictIcon  = document.getElementById("verdictIcon");
+  const verdictTitle = document.getElementById("verdictTitle");
+  const verdictText  = document.getElementById("verdictText");
+  const traceList    = document.getElementById("traceList");
+
+  const fields = {
+    glucose: { el: document.getElementById("glucose"), min: 0,   max: 500, label: "گلوکز" },
+    age:     { el: document.getElementById("age"),     min: 1,   max: 120, label: "سن" },
+    bmi:     { el: document.getElementById("bmi"),     min: 10,  max: 70,  label: "شاخص توده بدنی" },
+    dpf:     { el: document.getElementById("dpf"),     min: 0,   max: 3,   label: "سابقه خانوادگی" }
+  };
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.style.display = "block";
+  }
+  function hideError() {
+    errorBox.style.display = "none";
+    errorBox.textContent = "";
+  }
+
+  function readValues() {
+    const values = {};
+    const problems = [];
+
+    Object.keys(fields).forEach(function (key) {
+      const f = fields[key];
+      f.el.classList.remove("invalid");
+      const raw = f.el.value.trim();
+
+      if (raw === "") {
+        f.el.classList.add("invalid");
+        problems.push(f.label);
+        return;
+      }
+
+      const num = Number(raw);
+      if (!isFinite(num)) {
+        f.el.classList.add("invalid");
+        problems.push(f.label);
+        return;
+      }
+      if (num < f.min || num > f.max) {
+        f.el.classList.add("invalid");
+        problems.push(f.label + " (خارج از محدوده مجاز)");
+        return;
+      }
+      values[key] = num;
+    });
+
+    return { values, problems };
+  }
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    hideError();
+
+    const { values, problems } = readValues();
+
+    if (problems.length) {
+      resultBox.style.display = "none";
+      showError("لطفاً مقادیر معتبر وارد کنید: " + problems.join(" ، "));
+      return;
+    }
+
+    const out = predict(values.glucose, values.age, values.bmi, values.dpf);
+
+    /* رندر نتیجه */
+    verdictBox.classList.remove("safe", "risk");
+    traceList.innerHTML = "";
+
+    if (out.result === 1) {
+      verdictBox.classList.add("risk");
+      verdictIcon.textContent = "!";
+      verdictTitle.textContent = "احتمال وجود دیابت — کلاس ۱";
+      verdictText.innerHTML =
+        "مدل خروجی <code>1.0</code> را پیش‌بینی کرده است؛ یعنی الگوی ورودی با نمونه‌های دیابتی در داده‌های آموزش هم‌خوانی دارد. " +
+        "توصیه می‌شود برای بررسی دقیق‌تر به پزشک مراجعه کنید.";
+    } else {
+      verdictBox.classList.add("safe");
+      verdictIcon.textContent = "✓";
+      verdictTitle.textContent = "عدم تشخیص دیابت — کلاس ۰";
+      verdictText.innerHTML =
+        "مدل خروجی <code>0.0</code> را پیش‌بینی کرده است؛ یعنی الگوی ورودی با نمونه‌های غیردیابتی در داده‌های آموزش هم‌خوانی دارد.";
+    }
+
+    out.path.forEach(function (step, i) {
+      const li = document.createElement("li");
+      const isLeaf = (i === out.path.length - 1);
+      li.textContent = isLeaf ? step + "  ⟶  نتیجه: کلاس " + out.result : step;
+      traceList.appendChild(li);
+    });
+
+    resultBox.style.display = "block";
+    resultBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+
+  resetBtn.addEventListener("click", function () {
+    form.reset();
+    hideError();
+    resultBox.style.display = "none";
+    Object.keys(fields).forEach(function (k) {
+      fields[k].el.classList.remove("invalid");
+    });
+  });
+
+  Object.keys(fields).forEach(function (k) {
+    fields[k].el.addEventListener("input", function () {
+      fields[k].el.classList.remove("invalid");
+    });
+  });
+})();
+</script>
+</body>
+</html>
